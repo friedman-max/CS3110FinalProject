@@ -1,6 +1,8 @@
 
 _build/
 data/quickdraw_demo.tsv
+# Expanded game-only training data (separate from Madhav's benchmark).
+data/quickdraw_game.tsv
 
 # Opt-in player-specific training examples must stay local.
 data/player_drawings.tsv

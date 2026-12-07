@@ -16,7 +16,15 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+# Keep the five-category benchmark unchanged for the original k-NN evaluations.
 CATEGORIES = ["cat", "tree", "house", "bicycle", "airplane"]
+
+# Extra prompts for gameplay. Labels must match the names of Google's .npy
+# files exactly; do not add labels without corresponding Quick, Draw! data.
+GAME_CATEGORIES = CATEGORIES + [
+    "dog", "fish", "flower", "apple", "clock", "chair", "star",
+    "umbrella", "guitar", "car",
+]
 
 DEFAULT_TRAIN_PER_CATEGORY = 1000
 BASE_TRAIN_PER_CATEGORY = 100
@@ -26,6 +34,7 @@ BASE_SUBSET_SIZE = BASE_TRAIN_PER_CATEGORY + TEST_PER_CATEGORY
 PIXELS = 28 * 28
 
 OUTPUT = Path("data/quickdraw_demo.tsv")
+GAME_OUTPUT = Path("data/quickdraw_game.tsv")
 
 
 def get_bytes(url, start, end):
@@ -116,20 +125,28 @@ def main():
         "--train", type=int, default=DEFAULT_TRAIN_PER_CATEGORY,
         help="training references per category (default: 1000; minimum: 100)",
     )
+    parser.add_argument(
+        "--game", action="store_true",
+        help="prepare the 15-category game dataset instead of the 5-category benchmark",
+    )
     args = parser.parse_args()
     if args.train < BASE_TRAIN_PER_CATEGORY:
         parser.error("--train must be at least 100 to preserve the original test split")
 
-    OUTPUT.parent.mkdir(exist_ok=True)
+    # Separate the gameplay references from Madhav's original benchmark:
+    # regenerating the game dataset must not overwrite its fixed test set.
+    categories = GAME_CATEGORIES if args.game else CATEGORIES
+    output = GAME_OUTPUT if args.game else OUTPUT
+    output.parent.mkdir(exist_ok=True)
 
     temporary_file = tempfile.NamedTemporaryFile(
-        mode="w", encoding="utf-8", dir=OUTPUT.parent,
-        prefix=f".{OUTPUT.name}.", suffix=".tmp", delete=False,
+        mode="w", encoding="utf-8", dir=output.parent,
+        prefix=f".{output.name}.", suffix=".tmp", delete=False,
     )
     temporary_path = Path(temporary_file.name)
     try:
         with temporary_file as file:
-            for category in CATEGORIES:
+            for category in categories:
                 print("Downloading:", category)
 
                 # Preserve the *exact* original 125-image shuffled subset.
@@ -153,13 +170,13 @@ def main():
                         numbers = ",".join(str(pixel) for pixel in image)
                         file.write(f"{split}\t{category}\t{numbers}\n")
 
-        temporary_path.replace(OUTPUT)
+        temporary_path.replace(output)
     finally:
         temporary_path.unlink(missing_ok=True)
 
-    print("Saved", OUTPUT)
-    print(f"{len(CATEGORIES) * args.train} reference drawings and "
-          f"{len(CATEGORIES) * TEST_PER_CATEGORY} fixed held-out drawings")
+    print("Saved", output)
+    print(f"{len(categories) * args.train} reference drawings and "
+          f"{len(categories) * TEST_PER_CATEGORY} fixed held-out drawings")
 
 
 if __name__ == "__main__":

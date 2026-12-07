@@ -32,3 +32,8 @@
  (name demo_personalized_knn)
  (modules demo_personalized_knn)
  (libraries quicksketch))
+
+(executable
+ (name demo_game_accuracy)
+ (modules demo_game_accuracy)
+ (libraries quicksketch))

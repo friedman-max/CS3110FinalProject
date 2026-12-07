@@ -12,6 +12,15 @@ let personal_weight = 2.0
 
 (* Ask in the terminal before opening Graphics. The username only chooses a
    local reference file; it is not an authenticated account. *)
+(* Extra prompts for gameplay only. Keep Config.default unchanged
+   to preserve existing game behavior and unit tests. *)
+let game_words =
+  [
+    "cat"; "tree"; "house"; "bicycle"; "airplane";
+    "dog"; "fish"; "flower"; "apple"; "clock";
+    "chair"; "star"; "umbrella"; "guitar"; "car";
+  ]
+
 let rec choose_personal_file () =
   print_string "QuickSketch username: ";
   flush stdout;
@@ -142,10 +151,10 @@ let load_training words =
   let fail message =
     prerr_endline message;
     prerr_endline
-      "Run python3 scripts/prepare_quickdraw.py to prepare the data.";
+      "Run python3 scripts/prepare_quickdraw.py --game to prepare the data.";
     exit 1
   in
-  match Quickdraw_data.load "data/quickdraw_demo.tsv" with
+  match Quickdraw_data.load "data/quickdraw_game.tsv" with
   | Error message -> fail message
   | Ok { training; _ } -> (
       let has_training word =
@@ -167,7 +176,7 @@ let load_personal filename =
 
 let () =
   let personal_file = choose_personal_file () in
-  let config = Config.default in
+  let config = { Config.default with words = game_words } in
   let general = load_training config.words in
   let context =
     { general; personal = load_personal personal_file; personal_file }
