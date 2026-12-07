@@ -1,7 +1,7 @@
 open Graphics
 
 let scale = 2
-let text_height = 50
+let text_height = 76  (* Three lines: verdict, guesses, and personalization controls. *)
 let pen_width = 4 * scale
 
 (* Size of the drawing area on screen, in window pixels. *)

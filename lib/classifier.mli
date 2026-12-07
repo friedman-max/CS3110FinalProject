@@ -24,3 +24,15 @@ val guess :
 (** [guess ~k ~training d] is the game's guess list for drawing [d]: [[]] if [d]
     is empty (a blank canvas), and otherwise
     [of_knn (Knn.predict ~k ~training (features d))]. *)
+
+val guess_personalized :
+  k:int ->
+  personal_weight:float ->
+  general:Knn.sample list ->
+  personal:Knn.sample list ->
+  Drawing.t ->
+  (string * float) list
+(** [guess_personalized ~k ~personal_weight ~general ~personal d] uses
+    {!Personalized_knn.predict} with the same preprocessing as [guess]. A blank
+    drawing or validation error returns no guesses. Scores are weighted vote
+    shares, not calibrated probabilities. The original [guess] is unchanged. *)

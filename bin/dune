@@ -27,3 +27,8 @@
  (name play)
  (modules play)
  (libraries quicksketch graphics unix))
+
+(executable
+ (name demo_personalized_knn)
+ (modules demo_personalized_knn)
+ (libraries quicksketch))
