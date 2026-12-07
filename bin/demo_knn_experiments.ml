@@ -2,7 +2,6 @@ open Quicksketch
 
 let categories = [ "cat"; "tree"; "house"; "bicycle"; "airplane" ]
 let dataset_path = "data/quickdraw_demo.tsv"
-let training_per_category = 100
 let testing_per_category = 25
 
 type configuration = {
@@ -150,8 +149,14 @@ let () =
         "Run python3 scripts/prepare_quickdraw.py to prepare the dataset.";
       exit 1
   | Ok { training; testing } -> (
+      (* Respect the dataset's configured number of reference examples. *)
+      let total = List.length training in
+      let category_count = List.length categories in
+      if total = 0 || total mod category_count <> 0 then (
+        prerr_endline "Invalid training split: expected balanced categories";
+        exit 1);
       match
-        ( validate_split "training" training_per_category training,
+        ( validate_split "training" (total / category_count) training,
           validate_split "test" testing_per_category testing )
       with
       | Error message, _ | _, Error message ->

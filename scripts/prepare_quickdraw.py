@@ -3,8 +3,12 @@
 
 This downloads an initial subset per category and splits it into training
 and held-out examples; it is not a random sample of the entire dataset.
+
+The original 100 training / 25 test split is fixed across different training
+sizes. --train changes only the number of training references per category.
 """
 
+import argparse
 import ast
 import random
 import tempfile
@@ -14,10 +18,11 @@ from pathlib import Path
 
 CATEGORIES = ["cat", "tree", "house", "bicycle", "airplane"]
 
-TRAIN_PER_CATEGORY = 100
+DEFAULT_TRAIN_PER_CATEGORY = 1000
+BASE_TRAIN_PER_CATEGORY = 100
 TEST_PER_CATEGORY = 25
 
-N = TRAIN_PER_CATEGORY + TEST_PER_CATEGORY
+BASE_SUBSET_SIZE = BASE_TRAIN_PER_CATEGORY + TEST_PER_CATEGORY
 PIXELS = 28 * 28
 
 OUTPUT = Path("data/quickdraw_demo.tsv")
@@ -45,8 +50,8 @@ def get_bytes(url, start, end):
     return data
 
 
-def load_category(name):
-    """Return the first N 784-byte images of Google's named .npy category.
+def load_category(name, count):
+    """Return the first [count] 784-byte images of Google's named .npy category.
 
     Validate the NumPy header and ensure the data represent 28x28 uint8
     images. Raise ValueError for an unexpected format; network and range
@@ -82,7 +87,7 @@ def load_category(name):
     if (
         header["descr"] not in ("|u1", "<u1")
         or header["fortran_order"]
-        or header["shape"][0] < N
+        or header["shape"][0] < count
         or header["shape"][1:] not in ((784,), (28, 28))
     ):
         raise ValueError("Unexpected image format")
@@ -90,12 +95,12 @@ def load_category(name):
     raw = get_bytes(
         url,
         header_end,
-        header_end + N * PIXELS - 1
+        header_end + count * PIXELS - 1
     )
 
     return [
         raw[i * PIXELS:(i + 1) * PIXELS]
-        for i in range(N)
+        for i in range(count)
     ]
 
 
@@ -106,6 +111,15 @@ def main():
     The fixed shuffle seed makes repeated runs reproducible.
     Replace OUTPUT only after the complete dataset has been written.
     """
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--train", type=int, default=DEFAULT_TRAIN_PER_CATEGORY,
+        help="training references per category (default: 1000; minimum: 100)",
+    )
+    args = parser.parse_args()
+    if args.train < BASE_TRAIN_PER_CATEGORY:
+        parser.error("--train must be at least 100 to preserve the original test split")
+
     OUTPUT.parent.mkdir(exist_ok=True)
 
     temporary_file = tempfile.NamedTemporaryFile(
@@ -118,22 +132,34 @@ def main():
             for category in CATEGORIES:
                 print("Downloading:", category)
 
-                images = load_category(category)
+                # Preserve the *exact* original 125-image shuffled subset.
+                # The last 25 of that subset remain the held-out test data,
+                # regardless of how many more training images we download.
+                images = load_category(
+                    category, BASE_SUBSET_SIZE + args.train - BASE_TRAIN_PER_CATEGORY
+                )
+                original_subset = images[:BASE_SUBSET_SIZE]
+                random.Random(3110).shuffle(original_subset)
 
-                # Shuffle the downloaded subset before making a reproducible split.
-                random.Random(3110).shuffle(images)
+                training = original_subset[:BASE_TRAIN_PER_CATEGORY]
+                training += images[BASE_SUBSET_SIZE:]
+                testing = original_subset[BASE_TRAIN_PER_CATEGORY:]
 
-                for i, image in enumerate(images):
-                    split = "train" if i < TRAIN_PER_CATEGORY else "test"
-                    numbers = ",".join(str(pixel) for pixel in image)
-                    file.write(f"{split}\t{category}\t{numbers}\n")
+                assert len(training) == args.train
+                assert len(testing) == TEST_PER_CATEGORY
+
+                for split, selected in (("train", training), ("test", testing)):
+                    for image in selected:
+                        numbers = ",".join(str(pixel) for pixel in image)
+                        file.write(f"{split}\t{category}\t{numbers}\n")
 
         temporary_path.replace(OUTPUT)
     finally:
         temporary_path.unlink(missing_ok=True)
 
     print("Saved", OUTPUT)
-    print("500 reference drawings and 125 separate test drawings")
+    print(f"{len(CATEGORIES) * args.train} reference drawings and "
+          f"{len(CATEGORIES) * TEST_PER_CATEGORY} fixed held-out drawings")
 
 
 if __name__ == "__main__":
