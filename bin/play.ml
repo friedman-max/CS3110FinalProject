@@ -6,6 +6,9 @@ type runtime = {
   general : Knn.sample list;
   mutable personal : Knn.sample list;
   personal_file : string;
+  (* Player-controlled setting. Loaded references stay in memory even when OFF,
+     so switching ON again does not require reading the TSV file anew. *)
+  mutable personalization_enabled : bool;
 }
 
 let personal_weight = 2.0
@@ -44,21 +47,50 @@ let rec wait_for_enter () =
   | '\027' | 'q' | 'Q' -> false
   | _ -> wait_for_enter ()
 
-(* Personalization is always enabled when saved examples exist. The prompt
-   shows how many confirmed references are currently loaded. *)
+(* The player can switch between baseline and personalized recognition at the
+   round prompt. This changes only the driver-level setting, not [Game.state]
+   and not any of the saved examples. Personalization begins ON by default. *)
+let toggle_personalization context =
+  context.personalization_enabled <- not context.personalization_enabled
+
+let personalization_status context =
+  if context.personalization_enabled then
+    Printf.sprintf "ON (%d saved; %.0fx weight)"
+      (List.length context.personal) personal_weight
+  else "OFF (general k-NN)"
+
 let rec wait_for_round context ~prompt =
   Canvas.show_text
     (Printf.sprintf
-       "%s\nPersonal references: %d  (weight %.0fx)\nEnter start  Q quit" prompt
-       (List.length context.personal)
-       personal_weight);
+       "%s\nPersonalization: %s  P toggle\nEnter start  Q quit"
+       prompt (personalization_status context));
   match Graphics.read_key () with
   | '\r' | '\n' -> true
   | '\027' | 'q' | 'Q' -> false
+  | 'p' | 'P' ->
+      toggle_personalization context;
+      wait_for_round context ~prompt
   | _ -> wait_for_round context ~prompt
 
+(* The results screen offers the same toggle. The current round has already
+   been classified and optionally saved by this point, so a change here affects
+   the NEXT round rather than rewriting its score or training history. *)
+let rec wait_for_result context ~message =
+  Canvas.show_text
+    (Printf.sprintf "%s\nPersonalization: %s  P toggle  Enter next  Q quit"
+       message (personalization_status context));
+  match Graphics.read_key () with
+  | '\r' | '\n' -> true
+  | '\027' | 'q' | 'Q' -> false
+  | 'p' | 'P' ->
+      toggle_personalization context;
+      wait_for_result context ~message
+  | _ -> wait_for_result context ~message
+
+(* OFF bypasses personal references entirely. Both modes still feed their
+   shape guesses through [Hybrid_color.rank] in [guess] below. *)
 let guess_shape context drawing =
-  if context.personal <> [] then
+  if context.personalization_enabled && context.personal <> [] then
     Classifier.guess_personalized ~k:3 ~personal_weight ~general:context.general
       ~personal:context.personal drawing
   else Classifier.guess ~k:3 ~training:context.general drawing
@@ -114,11 +146,15 @@ let rec play context ?(drawing = Drawing.empty) (state : Game.state) =
         | [] -> "(none)"
         | _ -> String.concat ", " (List.map fst guesses)
       in
-      (* Automatically store the nonblank drawing using the prompted [word],
-         rather than the model's guess. This happens exactly once at the end
-         of a completed round and does not change the pure game state machine.
-         Saving poorly drawn/mislabeled sketches can reduce future accuracy. *)
-      (if (not (Drawing.is_empty drawing)) && outcome <> Game.Skipped then
+      (* Only learn when personalization was enabled for this round. Save a
+         completed, nonblank, non-skipped sketch under the prompted [word],
+         not the model's prediction. This runs once on entry to [Result];
+         switching modes on the results screen affects subsequent rounds.
+         Auto-learning may still introduce mislabeled or low-quality examples. *)
+      (if context.personalization_enabled
+          && (not (Drawing.is_empty drawing))
+          && outcome <> Game.Skipped
+       then
          let features = Classifier.features drawing in
          match
            Personalized_data.save ~filename:context.personal_file ~label:word
@@ -130,13 +166,13 @@ let rec play context ?(drawing = Drawing.empty) (state : Game.state) =
              | Error message ->
                  prerr_endline ("Could not reload drawings: " ^ message)
              | Ok references -> context.personal <- references));
-      Canvas.show_text
-        (Printf.sprintf
-           "%s: %s | +%d pts | Score %d\nAI guesses: %s\nEnter next  Q quit"
-           word
-           (Game.outcome_to_string outcome)
-           points state.score labels);
-      if wait_for_enter () then play context (Game.update state Next)
+      let message =
+        Printf.sprintf "%s: %s | +%d pts | Score %d\nAI guesses: %s" word
+          (Game.outcome_to_string outcome)
+          points state.score labels
+      in
+      if wait_for_result context ~message then
+        play context (Game.update state Next)
   | Final ->
       Canvas.render Drawing.empty;
       let outcomes =
@@ -186,7 +222,12 @@ let () =
   let config = { Config.default with words = game_words } in
   let general = load_training config.words in
   let context =
-    { general; personal = load_personal personal_file; personal_file }
+    {
+      general;
+      personal = load_personal personal_file;
+      personal_file;
+      personalization_enabled = true;
+    }
   in
   let words = Game.shuffle (Random.State.make_self_init ()) config.words in
   let game = Game.init config ~words in

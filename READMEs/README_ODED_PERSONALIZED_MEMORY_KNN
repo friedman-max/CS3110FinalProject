@@ -11,6 +11,18 @@ Instead of relying only on Google's Quick, Draw! reference images, the classifie
 
 The original k-NN implementation remains unchanged. Personalized recognition is implemented separately so the baseline classifier can still be tested and compared independently.
 
+## Personalization Toggle (newer additon)
+
+Personalized recognition can now be enabled or disabled during gameplay using the **P key**. Personalization is ON by default.
+
+- **ON:** Uses the player's saved references with 2× personalized voting weight and automatically saves completed drawings.
+- **OFF:** Uses only the original Google k-NN references and does not save new personalized drawings.
+- **Both modes:** Hybrid color recognition remains active, and existing saved references are preserved.
+
+The selected mode remains active throughout the current game session unless toggled again. The toggle is implemented in `bin/play.ml`, keeping the underlying recognition engines unchanged. This also allows the graphical interface to provide a more intuitive ON/OFF control in the future.
+
+The toggle makes it possible to compare personalized and general recognition without deleting or modifying saved player data.
+
 ## Implementation
 
 - `lib/personalized_knn.mli` — public interface, prediction types, and specifications for the personalized classifier.
