@@ -201,3 +201,18 @@ A window titled "QuickSketch" opens. Walk through one round:
    round, or **q** to quit at any point.
 5. After all rounds, a final screen shows your total score and recognition
    accuracy.
+
+### Optional browser preview on Ubuntu, Debian, or WSL2
+
+After installing the game dependencies and preparing the dataset, install the
+local display and browser viewer:
+
+```bash
+sudo apt install tigervnc-standalone-server novnc websockify xauth x11-utils xfonts-base
+bash scripts/browser-preview.sh
+```
+
+Open <http://localhost:6080/> in your browser. The preview runs the native
+game on a local virtual display. Quit the game or press **Ctrl+C** in the
+terminal to stop the preview. To use another HTTP port, pass it as the first
+argument to the script.
