@@ -37,3 +37,13 @@
  (name demo_game_accuracy)
  (modules demo_game_accuracy)
  (libraries quicksketch))
+
+(executable
+ (name demo_hybrid_color)
+ (modules demo_hybrid_color)
+ (libraries quicksketch))
+
+(executable
+ (name demo_synthetic_color_accuracy)
+ (modules demo_synthetic_color_accuracy)
+ (libraries quicksketch))

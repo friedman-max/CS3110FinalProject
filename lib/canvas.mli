@@ -18,7 +18,9 @@
     - hold the left mouse button and move: draw a stroke
     - [c]: clear the drawing
     - [Enter]: submit (ignored while the drawing is empty)
-    - [Esc] or [q]: quit *)
+    - [Esc] or [q]: quit
+    - during timed game rounds, [1]..[7]: black, red, green, blue, yellow,
+      brown, orange; changing color starts a new stroke *)
 
 val scale : int
 (** On-screen magnification of the drawing area (2 means a 560x560 area
@@ -70,6 +72,13 @@ val get_timed_drawing :
     true. Expiry returns the drawing so far, including any stroke in progress.
     The second result is the time remaining when input ended. Closing the
     window returns [Quit]. The limit must be finite and positive. *)
+
+val last_stroke_colors : unit -> Hybrid_color.color list
+(** [last_stroke_colors ()] returns the pen color used for each stroke in the
+    most recent timed drawing, oldest first. The list remains available after
+    [get_timed_drawing] returns, until the next drawing begins. This metadata
+    is deliberately separate from [Drawing.t], so the grayscale preprocessing,
+    saved personal references, and existing drawing tests stay unchanged. *)
 
 val show_result : target:string -> guesses:string list -> correct:bool -> unit
 (** [show_result ~target ~guesses ~correct] shows the round's outcome in

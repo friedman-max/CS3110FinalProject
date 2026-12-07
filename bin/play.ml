@@ -57,11 +57,18 @@ let rec wait_for_round context ~prompt =
   | '\027' | 'q' | 'Q' -> false
   | _ -> wait_for_round context ~prompt
 
-let guess context drawing =
+let guess_shape context drawing =
   if context.personal <> [] then
     Classifier.guess_personalized ~k:3 ~personal_weight ~general:context.general
       ~personal:context.personal drawing
   else Classifier.guess ~k:3 ~training:context.general drawing
+
+(* Shape recognition is unchanged: only blend optional colored ink afterward.
+   Keeping this call here avoids changing Game, Scoring, or k-NN itself. *)
+let guess context drawing =
+  Hybrid_color.rank ~color_weight:0.25 ~labels:game_words ~drawing
+    ~stroke_colors:(Canvas.last_stroke_colors ())
+    (guess_shape context drawing)
 
 let rec play context ?(drawing = Drawing.empty) (state : Game.state) =
   match state.phase with
@@ -97,7 +104,7 @@ let rec play context ?(drawing = Drawing.empty) (state : Game.state) =
       let guesses = guess context drawing in
       let labels xs = String.concat ", " (List.map fst xs) in
       Printf.printf
-        "\nOriginal k-NN: %s\nPersonalized k-NN: %s\nSaved references: %d\n%!"
+        "\nOriginal k-NN: %s\nHybrid k-NN: %s\nSaved references: %d\n%!"
         (labels baseline) (labels guesses)
         (List.length context.personal);
       play context ~drawing (Game.update state (Guesses guesses))
