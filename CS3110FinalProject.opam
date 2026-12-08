@@ -1,13 +1,18 @@
 opam-version: "2.0"
-synopsis: "A short synopsis"
-description: "A longer description"
-maintainer: ["Maintainer Name <maintainer@example.com>"]
-authors: ["Author Name <author@example.com>"]
-license: "LICENSE"
-tags: ["add topics" "to describe" "your" "project"]
-homepage: "https://github.com/username/reponame"
-doc: "https://url/to/documentation"
-bug-reports: "https://github.com/username/reponame/issues"
+synopsis: "A timed drawing game with k-NN sketch recognition"
+description: "QuickSketch is an OCaml drawing game with k-NN recognition, optional player-specific drawing references, color-assisted ranking, and locally saved scores."
+maintainer: ["Team 40 LaMom"]
+authors: [
+  "Madhav Girish (mbg246)"
+  "Oded Harazi (oh92)"
+  "Alex Chen (ac3277)"
+  "Max Friedman (mf866)"
+  "Lindell Valsote (lbv3)"
+]
+tags: ["game" "education" "graphics" "machine-learning"]
+homepage: "https://github.com/friedman-max/CS3110FinalProject"
+doc: "https://github.com/friedman-max/CS3110FinalProject/blob/main/INSTALL.md"
+bug-reports: "https://github.com/friedman-max/CS3110FinalProject/issues"
 depends: [
   "dune" {>= "3.24"}
   "ocaml"
@@ -29,5 +34,5 @@ build: [
     "@doc" {with-doc}
   ]
 ]
-dev-repo: "git+https://github.com/username/reponame.git"
+dev-repo: "git+https://github.com/friedman-max/CS3110FinalProject.git"
 x-maintenance-intent: ["(latest)"]

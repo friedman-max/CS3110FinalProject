@@ -58,8 +58,23 @@ let () =
         prerr_endline message;
         exit 1
   in
-  validate_split ~split:"training" ~expected:100 training;
-  validate_split ~split:"test" ~expected:25 testing;
+  (* A configurable training count does not change the 25 held-out test
+     drawings per category. Check that all category sizes remain balanced. *)
+  let training_total = List.length training in
+  let category_count = Array.length categories in
+  if training_total = 0 || training_total mod category_count <> 0 then (
+    prerr_endline "Invalid training split: expected balanced categories";
+    exit 1);
+  validate_split ~split:"training"
+    ~expected:(training_total / category_count)
+    training;
+  let testing_total = List.length testing in
+  if testing_total = 0 || testing_total mod category_count <> 0 then (
+    prerr_endline "Invalid test split: expected balanced categories";
+    exit 1);
+  validate_split ~split:"test"
+    ~expected:(testing_total / category_count)
+    testing;
 
   Printf.printf "Loaded %d training and %d test drawings\n"
     (List.length training) (List.length testing);

@@ -34,7 +34,8 @@ val evaluate :
 (** [evaluate ~repeats ~predict examples] evaluates the top label returned by
     [predict] for each labeled sample in [examples]. Each example is counted
     once for accuracy. [repeats] calls are timed per example, and their average
-    duration is reported.
+    duration is reported. The first prediction determines correctness; later
+    calls are used only to measure prediction time.
 
     Returns [Error Empty_testing_set] for an empty list,
     [Error (Invalid_repeats n)] when [n] is nonpositive, or an error if a sample

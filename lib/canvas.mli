@@ -1,77 +1,68 @@
-(** The game window: a drawing area where the player sketches with the
-    mouse, plus a text strip for prompts and results.
+(** The game window: a drawing area where the player sketches with the mouse,
+    plus a text strip for prompts and results.
 
-    This module is a thin layer over the [graphics] library. It translates
-    mouse and keyboard events into calls on {!Drawing} and redraws the
-    screen. Stroke handling and clearing can be tested through {!Drawing}
-    without opening a window.
+    This module is a thin layer over the [graphics] library. It translates mouse
+    and keyboard events into calls on {!Drawing} and redraws the screen; it
+    holds no game logic, so the rules for strokes, clearing and submitting can
+    be tested through {!Drawing} without opening a window.
 
-    The square drawing area fits the current window without changing drawing
-    coordinates. A text strip of {!text_height} pixels sits above it, showing
-    a draining time bar when a round is timed. Strokes start inside the square.
-    While {!get_drawing} or {!get_live_drawing} is running, the
-    hovering mouse position is marked with a small ring.
+    The square drawing area centers in the available window space and resizes
+    with the window without changing drawing coordinates. Timed rounds show a
+    draining progress bar, a cursor ring, and the selected pen color.
 
     Controls while drawing:
     - hold the left mouse button and move: draw a stroke
     - [c]: clear the drawing
-    - [u]: undo the last completed stroke
-    - [Esc] or [q]: quit *)
+    - [u]: undo the latest stroke
+    - [Esc] or [q]: quit
+    - during timed game rounds, [1]..[7]: black, red, green, blue, yellow,
+      brown, orange; changing color starts a new stroke *)
 
 val scale : int
-(** Initial drawing area magnification (2 means a 560x560 area). *)
+(** On-screen magnification of the drawing area (2 means a 560x560 area for a
+    280x280 drawing). Change this to resize the window. *)
 
 val text_height : int
 (** Height in pixels of the text strip above the drawing area. *)
 
 val open_window : unit -> unit
-(** [open_window ()] opens the game window, sized
-    ([scale] * [Drawing.width]) x ([scale] * [Drawing.height] + [text_height]).
-    Must be called before any other function in this module.
-    Raises [Graphics.Graphic_failure] if no display is available (for
-    example, XQuartz not installed or not running on macOS). *)
+(** [open_window ()] opens the game window, sized ([scale] * [Drawing.width]) x
+    ([scale] * [Drawing.height] + [text_height]). Must be called before any
+    other function in this module. Raises [Graphics.Graphic_failure] if no
+    display is available (for example, XQuartz not installed or not running on
+    macOS). *)
 
 val close_window : unit -> unit
-(** [close_window ()] closes the game window. Does nothing if it is not
-    open. *)
+(** [close_window ()] closes the game window. Does nothing if it is not open. *)
 
 val render : ?cursor:Drawing.point -> Drawing.t -> unit
-(** [render ?cursor d] clears the drawing area and draws every stroke of [d],
-    connecting consecutive points of each stroke with line segments and
-    rounding each joint. A single-point stroke is drawn as a dot. If [cursor]
-    is given, a small ring marks that position. Repaints the text strip (and
-    time bar, if any) with its current contents, but does not change them. *)
+(** [render ?cursor d] redraws [d], rounded strokes, the canvas border, optional
+    cursor ring, and the current text strip. *)
 
 val show_text : string -> unit
-(** [show_text s] replaces the contents of the text strip with [s], and
-    clears any time bar left over from a timed round. *)
+(** [show_text s] replaces the contents of the text strip with [s]. *)
 
-type emphasis = Neutral | Good | Bad
-(** Visual tone for a {!show_screen} title: [Good] (green) for a success such
-    as a correct guess, [Bad] (red) for a miss, [Neutral] (the normal text
-    color) for everything else, such as a title screen or round prompt. *)
+type emphasis =
+  | Neutral
+  | Good
+  | Bad  (** Visual tone for the title of a {!show_screen} card. *)
 
 val show_screen :
   title:string -> ?emphasis:emphasis -> (string * bool) list -> unit
-(** [show_screen ~title ?emphasis lines] clears the whole window and shows a
-    bordered card centered on it: [title] as a headline, colored by
-    [emphasis] (default [Neutral]), with [lines] as secondary text below it,
-    one per list element. Each line is a [(text, bold)] pair; [bold] lines
-    (for example, the score and points after a round) stand out from the
-    rest. The title itself is always bold. Meant for screens between rounds
-    — a title screen, a round's word prompt, its result, or the final
-    summary — where {!render}'s drawing-area/text-strip split isn't needed.
-    Does not wait for input; call {!read_screen_key} or similar
-    afterward. *)
+(** [show_screen ~title ?emphasis lines] displays a centered card with [title]
+    and secondary [(text, bold)] lines. The title color reflects [emphasis]. *)
 
 val read_screen_key : unit -> char
-(** Read a key, redrawing the last card when the window size changes. *)
+(** [read_screen_key ()] waits for a key and redraws the current card if the
+    window is resized. *)
 
 val get_drawing : prompt:string -> Drawing.t option
-(** [get_drawing ~prompt] shows [prompt] and opens an empty canvas for the
-    standalone drawing demo. Enter returns [Some d] for a nonempty drawing,
-    including any stroke in progress. Quitting or closing the window returns
-    [None]. *)
+(** [get_drawing ~prompt] shows [prompt] in the text strip (e.g.
+    ["Draw: cat   [Enter] submit  [c] clear"]), starts from an empty drawing,
+    and runs the input loop until the player submits or quits. Returns [Some d]
+    with the submitted, non-empty drawing [d], or [None] if the player quit
+    (including closing the window). Any stroke in progress at submission is
+    finished first. *)
 
 type drawing_result =
   | Completed of Drawing.t
@@ -85,18 +76,23 @@ val get_live_drawing :
   allow_skip:bool ->
   time_limit:float ->
   drawing_result * float
-(** Draw with a deadline in seconds. Calls [on_second] on the current drawing
-    once per elapsed second before the deadline. When it returns [true], the
-    result is [Completed]. The prompt receives
-    the displayed seconds remaining, rounded up. The text strip also shows a
-    time bar draining from full to empty over [time_limit], turning amber and
-    then red as time runs low. [S] skips if [allow_skip] is true. Expiry
-    returns the drawing so far, including any stroke in progress. The second
-    result is the time remaining when input ended. Closing the window returns
-    [Quit]. The limit must be finite and positive. *)
+(** Draw with a deadline in seconds. Calls [on_second] with the current sketch
+    each second before the deadline. A [true] response returns [Completed]. The
+    prompt receives the displayed seconds remaining, rounded up. [C] clears and
+    [U] removes the most recent stroke. [S] skips if [allow_skip] is true.
+    Expiry returns the drawing so far, including any stroke in progress. The
+    second result is the time remaining when input ended. Closing the window
+    returns [Quit]. The limit must be finite and positive. *)
+
+val last_stroke_colors : unit -> Hybrid_color.color list
+(** [last_stroke_colors ()] returns the pen color used for each stroke in the
+    most recent timed drawing, oldest first. The list remains available after
+    [get_live_drawing] returns, until the next drawing begins. This metadata is
+    deliberately separate from [Drawing.t], so the grayscale preprocessing,
+    saved personal references, and existing drawing tests stay unchanged. *)
 
 val show_result : target:string -> guesses:string list -> correct:bool -> unit
-(** [show_result ~target ~guesses ~correct] shows the round's outcome in
-    the text strip: the target category, the guesses in ranked order (best
-    first), and whether the round was won. Then it waits for any key press
-    before returning, so the player can read it. [guesses] may be empty. *)
+(** [show_result ~target ~guesses ~correct] shows the round's outcome in the
+    text strip: the target category, the guesses in ranked order (best first),
+    and whether the round was won. Then it waits for any key press before
+    returning, so the player can read it. [guesses] may be empty. *)
