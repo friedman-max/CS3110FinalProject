@@ -149,6 +149,6 @@ This is a separate text-driven prototype with a stub classifier; **use `bin/play
 
 ## 6. Independent installation check
 
-Oded Harazi (oh92) independently followed the installation guide written by Lindell Valsote (lbv3) and confirmed that QuickSketch installed and ran as described. He reported no problems or changes to the instructions.
+Oded Harazi (oh92) independently followed the installation guide written by Lindell Valsote (lbv3) on Ubuntu 24.04.4 LTS under WSL2, with OCaml 5.3.0 and a fresh OPAM switch. The build, automated tests, and graphical game worked as described. He reported no problems or changes to the instructions.
 
-The exact operating system version, OPAM switch name, and checkout revision were not recorded. The final `source.zip` still needs its own extraction and run check.
+A separate check extracted the submission ZIP on WSL and confirmed that the build succeeded and all 233 automated tests passed. A full graphical playthrough from the extracted ZIP has not been verified.
