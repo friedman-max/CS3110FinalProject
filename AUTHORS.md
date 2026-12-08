@@ -17,4 +17,5 @@ The sample drawings come from the Google Creative Lab Quick, Draw! Dataset and a
 - Oded Harazi reports using ChatGPT to help design, generate, debug, and document the baseline k-NN classifier, its tests, and demonstration programs.
 - Madhav Girish reports using ChatGPT to help develop the experimental classifier, evaluation code, tests, and documentation.
 - Lindell Valsote reports using Claude to help with drawing-interface design and tests.
-- Alex Chen and Max Friedman: add or confirm any AI-tool use for their contributions before submission.
+- Alex Chen reports using Claude to help develop game logic, scoring, settings, local high scores, and their tests.
+- Max Friedman used OpenAI Codex to help implement live guessing and native fullscreen behavior, integrate those changes with the team’s gameplay updates, run validation checks, and update the milestone report.

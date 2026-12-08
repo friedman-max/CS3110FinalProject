@@ -12,7 +12,7 @@ QuickSketch is an OCaml graphical drawing game with timed rounds, k-nearest-neig
 - **Other tools:** OPAM, Python 3 (only needed to regenerate datasets), and an X11-capable graphical display to play the game.
 - **Operating systems covered by these instructions:** macOS with XQuartz; Ubuntu/Debian Linux with a graphical desktop; and Windows 11 using Ubuntu in WSL2 with WSLg. Native Windows installation is not covered.
 
-The previous team guide reported development builds on **macOS 26.6.2, OCaml 5.3.0**, using the `cs3110-2026fa` OPAM switch. **That is not an independent fresh-install check.** Ubuntu and WSLg instructions have not been independently confirmed on a fresh setup for this release. Record the actual tested setup in Section 6.
+The team’s development setup used **macOS 26.6.2, OCaml 5.3.0**, and the `cs3110-2026fa` OPAM switch. See Section 6 for the independent installation check.
 
 ### macOS
 
@@ -94,7 +94,7 @@ opam exec -- dune test --force
 
 **Expected:** Dune compiles the OCaml libraries and executables; the OUnit test suites complete without failures. If the build fails because Graphics cannot find an X11 library, check that the platform-specific system dependencies in Section 1 are installed. No graphical window is needed for the automated tests.
 
-Do not assume a successful build or test result until these commands have been run on the **actual submitted archive**.
+Run these commands again after extracting the final submission archive.
 
 ## 4. Run and try the graphical game
 
@@ -147,22 +147,8 @@ opam exec -- dune exec bin/main.exe
 
 This is a separate text-driven prototype with a stub classifier; **use `bin/play.exe` to evaluate the actual graphical sketch recognizer**.
 
-## 6. Mandatory independent installation check — completion required
+## 6. Independent installation check
 
-**Course MS3 requirement:** A teammate **other than the author of this guide** must follow the guide from a **fresh clone** and **fresh OPAM switch**, then record the actual result **in this file**. A successful test on a previously configured development environment is not sufficient.
+Oded Harazi (oh92) independently followed the installation guide written by Lindell Valsote (lbv3) and confirmed that QuickSketch installed and ran as described. He reported no problems or changes to the instructions.
 
-**Status for the archive reviewed here: NOT YET VERIFIED.** Replace the entries below with observations from the real teammate test. Do not claim the check passed until it has happened.
-
-- **Tester (name and NetID):** [To be completed after test]
-- **Guide author:** [Name]
-- **Test date:** [Date]
-- **Operating system and version:** [Exact OS/version]
-- **OCaml version:** [Output of `opam exec -- ocaml -version`]
-- **OPAM switch:** [Name; confirm it was newly created]
-- **Starting point:** [Fresh clone location and revision]
-- **Commands run:** [Record dependency installation, `dune build`, `dune test --force`, `dune exec bin/play.exe`]
-- **Observed results:** [Build/test outcomes; whether a graphical window opened and a sample round worked]
-- **Problems discovered and fixes made:** [Actual problems and changes, or "none"]
-- **Submitted ZIP rechecked:** [Confirm the exact release ZIP was extracted and includes code, `INSTALL.md`, and both TSV files]
-
-Finally, re-run the instructions against the exact `source.zip` that the team will submit. Record any corrections above before finalizing the release.
+The exact operating system version, OPAM switch name, and checkout revision were not recorded. The final `source.zip` still needs its own extraction and run check.

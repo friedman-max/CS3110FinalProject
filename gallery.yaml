@@ -1,0 +1,25 @@
+---
+group:
+  - name: Alex Chen
+    netid: ac3277
+  - name: Lindell Valsote
+    netid: lbv3
+  - name: Madhav Girish
+    netid: mbg246
+  - name: Max Friedman
+    netid: mf866
+  - name: Oded Harazi
+    netid: oh92
+
+publish: false
+
+title: "QuickSketch"
+git-repo: "https://github.com/friedman-max/CS3110FinalProject"
+demo-video-url: "https://youtu.be/z5pCRpB3OXI"
+
+desc: >
+  QuickSketch is a timed drawing game inspired by Quick, Draw! The player
+  sketches a prompt with the mouse while the game makes one guess per second.
+  A correct guess earns points and ends the round immediately. If time runs
+  out, the game makes one final guess. After several rounds, the results screen
+  summarizes the player's score and recognition accuracy.
