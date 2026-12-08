@@ -16,7 +16,10 @@ type stroke = point list
    Representation invariant: every stored stroke is non-empty; every point
    satisfies 0 <= x < width and 0 <= y < height; no two consecutive points in a
    stroke are equal. *)
-type t = { finished : point list list; current : point list option }
+type t = {
+  finished : point list list;
+  current : point list option;
+}
 
 let empty = { finished = []; current = None }
 
@@ -44,12 +47,6 @@ let add_point p d =
 
 let clear _ = empty
 
-let undo_last_stroke d =
-  match d.current with
-  | Some _ -> { d with current = None }
-  | None -> (
-      match d.finished with [] -> d | _ :: rest -> { d with finished = rest })
-
 let of_strokes ss =
   List.fold_left
     (fun d s ->
@@ -62,7 +59,9 @@ let of_strokes ss =
 
 let strokes d =
   let newest_first =
-    match d.current with None -> d.finished | Some c -> c :: d.finished
+    match d.current with
+    | None -> d.finished
+    | Some c -> c :: d.finished
   in
   List.rev_map List.rev newest_first
 

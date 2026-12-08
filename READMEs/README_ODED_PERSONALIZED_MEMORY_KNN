@@ -1,0 +1,150 @@
+# QuickSketch — Personalized Weighted k-NN
+
+**Owner:** Oded Harazi
+**Extension:** Personalized recognition and persistent player-specific training data
+
+## Overview
+
+This extension improves the original QuickSketch k-nearest neighbors (k-NN) classifier by allowing the game to learn from a player's previous drawings.
+
+Instead of relying only on Google's Quick, Draw! reference images, the classifier also uses drawings saved from previous rounds. These personalized examples receive greater voting weight, allowing the system to adapt to an individual player's drawing style.
+
+The original k-NN implementation remains unchanged. Personalized recognition is implemented separately so the baseline classifier can still be tested and compared independently.
+
+## Personalization Toggle (newer additon)
+
+Personalized recognition can now be enabled or disabled during gameplay using the **P key**. Personalization is ON by default.
+
+- **ON:** Uses the player's saved references with 2× personalized voting weight and automatically saves completed drawings.
+- **OFF:** Uses only the original Google k-NN references and does not save new personalized drawings.
+- **Both modes:** Hybrid color recognition remains active, and existing saved references are preserved.
+
+The selected mode remains active throughout the current game session unless toggled again. The toggle is implemented in `bin/play.ml`, keeping the underlying recognition engines unchanged. This also allows the graphical interface to provide a more intuitive ON/OFF control in the future.
+
+The toggle makes it possible to compare personalized and general recognition without deleting or modifying saved player data.
+
+## Implementation
+
+- `lib/personalized_knn.mli` — public interface, prediction types, and specifications for the personalized classifier.
+- `lib/personalized_knn.ml` — combines general and personalized references using source-weighted k-NN voting.
+- `lib/personalized_data.mli` — public interface and specifications for saving and loading personalized references.
+- `lib/personalized_data.ml` — validates usernames and feature vectors, saves drawings locally, and loads them across sessions.
+- `lib/classifier.ml/.mli` — connects personalized recognition to the existing drawing preprocessing pipeline while preserving the original classifier interface.
+- `test/test_personalized_knn.ml` — OUnit tests covering weighted voting, nearest-neighbor selection, baseline compatibility, invalid inputs, and integration.
+- `test/test_personalized_data.ml` — OUnit tests covering usernames, saving, reloading, duplicate handling, storage limits, and invalid data.
+- `bin/demo_personalized_knn.ml` — small demonstration comparing normal and personalized weighted voting.
+- `bin/play.ml` — integrates username selection, automatic reference loading, and automatic saving after completed rounds.
+
+Using the personalized classifier: Call `Personalized_knn.predict ~k:3 ~personal_weight:2.0 ~general ~personal query`, where `general` contains Google's labeled reference drawings, `personal` contains saved player drawings, and `query` is the new drawing to classify.
+
+The function returns ranked predictions or a typed error if the input is invalid.
+
+## How Personalization Works
+
+The original k-NN classifier gives each of the k nearest reference drawings one vote.
+
+The personalized version still selects the k nearest examples using squared Euclidean distance, but gives different voting weights based on the reference's source.
+
+- General Google reference: 1 vote.
+- Personalized player reference: 2 votes.
+
+For example, if two nearby general examples vote for cat and one personalized example votes for dog, normal k-NN predicts cat. With a 2× personalized weight, the result is tied, with the normal distance and label tie-breaking rules determining the final ranking. A higher personalized weight could cause dog to win.
+
+Only references selected among the k nearest neighbors contribute votes. Personalized drawings are not automatically guaranteed to influence every prediction.
+
+The final category scores represent weighted vote fractions, not calibrated probabilities.
+
+This is different from Madhav's inverse-distance weighting, which assigns larger weights to closer drawings. Our implementation specifically weights examples according to whether they come from Google or from the player.
+
+## Player-Specific Memory
+
+When the game starts, it asks for a username in the terminal. That username determines which saved reference collection is loaded.
+
+For example:
+
+- `oded` loads `data/player_drawings_oded.tsv`.
+- `alex` loads `data/player_drawings_alex.tsv`.
+
+Usernames are case-insensitive. Two people entering the same username on the same computer share the same saved references. No password or authentication system is required.
+
+Each completed, nonblank, non-skipped drawing is automatically saved under the prompted category. No extra key or confirmation is needed.
+
+Each saved drawing consists of its label and a 784-element float array representing the preprocessed 28×28 grayscale image. The program stores feature vectors rather than full-resolution images or the original mouse strokes.
+
+Saved examples are reloaded when the game restarts, so personalization persists between sessions. Each username can retain up to 50 distinct examples per category, with exact duplicates ignored.
+
+The Google dataset is never modified. Personalized references are stored in separate local TSV files that are excluded from Git.
+
+## Running
+
+From the project root, after setting up the OCaml environment:
+
+```bash
+opam exec -- dune build
+opam exec -- dune test --force
+opam exec -- dune exec bin/demo_personalized_knn.exe
+```
+
+To play the personalized game:
+
+```bash
+python3 scripts/prepare_quickdraw.py
+opam exec -- dune exec bin/play.exe
+```
+
+The Python preparation step is only necessary when `data/quickdraw_demo.tsv` is missing.
+
+At startup, enter a username. The game automatically loads that player's saved references. After each completed drawing, it saves the processed reference for future predictions.
+
+Personalization is always enabled when references are available. If the player has no saved references, the game uses the original k-NN classifier.
+
+To reset a player's learned references, delete their corresponding `data/player_drawings_<username>.tsv` file after closing the game.
+
+## Demonstration and Validation
+
+The standalone demonstration in `bin/demo_personalized_knn.ml` uses small artificial vectors to show how source weighting changes prediction results.
+
+The example includes two general cat references and one personalized dog reference.
+
+With equal weights, the two cat references win. Increasing the personalized weight to 3 gives the dog reference greater total voting weight, causing dog to become the top prediction.
+
+This demonstrates the intended weighted voting behavior without requiring downloaded data or a graphical interface.
+
+The new OUnit tests check correct weighting, preservation of baseline behavior when no personalized references exist, nearest-neighbor selection, invalid inputs, saved-reference persistence, username handling, and duplicate prevention.
+
+I also manually compared the original and personalized classifiers on the same player-drawn tree during gameplay. The original classifier failed to recognize the tree, while the personalized classifier recognized it using previously saved references!
+Specifically, in a manual five-round evaluation, I ran the baseline and personalized classifiers on each identical player drawing before autosaving it. The original classifier produced correct top-ranked predictions for 2/5 drawings, while the personalized classifier correctly ranked all 5/5. Personalization corrected the predictions for airplane and tree and improved the ranking for cat. This demonstrates a concrete benefit of previously saved, source-weighted references, although the small sample does not establish an overall accuracy increase. All 187 automated tests passed across nine OUnit test groups.
+
+This provides an example of personalization improving a live prediction, but does not establish a general increase in accuracy.
+
+For a stronger evaluation, the two classifiers should be compared using identical new player drawings that have not already been saved as training references.
+
+## Integration Details
+
+The implementation keeps the original recognition engine separate from personalized learning.
+
+- `Knn.predict` remains the baseline classifier.
+- `Personalized_knn.predict` implements source-weighted voting.
+- `Personalized_data` handles local persistent memory.
+- `Classifier.guess_personalized` connects the new algorithm to the game's preprocessing.
+- `bin/play.ml` loads the appropriate references and saves each completed drawing.
+
+Both classifiers work with the same 784-element grayscale feature representation produced by Max's preprocessing module.
+
+The personalized reference files do not require any additional training procedure. k-NN uses newly saved examples directly on subsequent predictions.
+
+The original `lib/knn.ml`, `lib/knn.mli`, and their 15 OUnit tests have not been modified.
+
+## Limitations and Future Improvements
+
+Personalization does not guarantee greater recognition accuracy. Incorrectly drawn or mislabeled examples can reduce accuracy, particularly because the current game saves drawings using the prompted category without asking for confirmation.
+
+The system also stores references locally rather than synchronizing profiles across different computers.
+
+Possible future improvements include evaluating different personalization multipliers, expanding the reference dataset, improving image preprocessing, and incorporating color as an additional recognition signal (next step).
+
+The main goal is to preserve the reliability of the original classifier while experimenting with a method that adapts to individual drawing styles.
+
+## AI Usage
+
+Note by Oded: I used ChatGPT to help design, generate, debug, test, and document the personalized weighted k-NN implementation, including the persistent reference storage and integration changes. I reviewed the implementation and its specifications, tested the feature during gameplay, and compared baseline and personalized recognition on the same drawing. Automated tests provide additional checks of expected behavior. The implementation and its validation remain subject to team review before final submission.

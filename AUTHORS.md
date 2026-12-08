@@ -1,5 +1,20 @@
-Max Friedman mf866
-Oded Harazi oh92 (With AI usage)
-Alex Chen ac3277
-Lindell Valsote lbv3
-Madhav Girish mbg246
+# Authors and acknowledgments
+
+## Team 40 — LaMom
+
+- Madhav Girish (mbg246)
+- Oded Harazi (oh92)
+- Alex Chen (ac3277)
+- Max Friedman (mf866)
+- Lindell Valsote (lbv3)
+
+## External data
+
+The sample drawings come from the Google Creative Lab Quick, Draw! Dataset and are distributed under the Creative Commons Attribution 4.0 license. The source dataset is available at <https://github.com/googlecreativelab/quickdraw-dataset>.
+
+## AI assistance
+
+- Oded Harazi reports using ChatGPT to help design, generate, debug, and document the baseline k-NN classifier, its tests, and demonstration programs.
+- Madhav Girish reports using ChatGPT to help develop the experimental classifier, evaluation code, tests, and documentation.
+- Lindell Valsote reports using Claude to help with drawing-interface design and tests.
+- Alex Chen and Max Friedman: add or confirm any AI-tool use for their contributions before submission.

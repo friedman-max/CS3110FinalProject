@@ -27,3 +27,23 @@
  (name play)
  (modules play)
  (libraries quicksketch graphics unix))
+
+(executable
+ (name demo_personalized_knn)
+ (modules demo_personalized_knn)
+ (libraries quicksketch))
+
+(executable
+ (name demo_game_accuracy)
+ (modules demo_game_accuracy)
+ (libraries quicksketch))
+
+(executable
+ (name demo_hybrid_color)
+ (modules demo_hybrid_color)
+ (libraries quicksketch))
+
+(executable
+ (name demo_synthetic_color_accuracy)
+ (modules demo_synthetic_color_accuracy)
+ (libraries quicksketch))

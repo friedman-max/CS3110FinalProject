@@ -43,22 +43,25 @@ let validate (sample : Knn.sample) =
     | Error _ as error -> error
     | Ok _ -> Ok ()
 
-(** [measure ~repeats ~predict features] returns the final predicted label and
+(** [measure ~repeats ~predict features] returns the first predicted label and
     total elapsed time for [repeats] calls to [predict]. *)
 let measure ~repeats ~predict features =
   let started = Unix.gettimeofday () in
-  let rec repeat remaining last_prediction =
-    if remaining = 0 then Ok last_prediction
+  let rec repeat remaining =
+    if remaining = 0 then Ok ()
     else
       match predict features with
       | Error error -> Error (Prediction_error error)
-      | Ok label -> repeat (remaining - 1) label
+      | Ok _ -> repeat (remaining - 1)
   in
-  match repeat repeats "" with
-  | Error _ as error -> error
-  | Ok prediction ->
-      let elapsed = Unix.gettimeofday () -. started in
-      Ok (prediction, elapsed)
+  match predict features with
+  | Error error -> Error (Prediction_error error)
+  | Ok first_prediction -> (
+      match repeat (repeats - 1) with
+      | Error _ as error -> error
+      | Ok () ->
+          let elapsed = Unix.gettimeofday () -. started in
+          Ok (first_prediction, elapsed))
 
 (** [add_result label prediction tallies] adds one observation for [label]. *)
 let add_result label prediction tallies =

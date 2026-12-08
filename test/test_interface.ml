@@ -80,39 +80,6 @@ let stroke_tests =
       assert_strokes [] d );
   ]
 
-let undo_tests =
-  [
-    ( "undo on empty is empty" >:: fun _ ->
-      assert_bool "" (Drawing.is_empty (Drawing.undo_last_stroke Drawing.empty))
-    );
-    ( "undo removes the last finished stroke" >:: fun _ ->
-      Drawing.empty
-      |> draw_stroke [ (1, 1); (2, 2) ]
-      |> draw_stroke [ (50, 50) ]
-      |> Drawing.undo_last_stroke
-      |> assert_strokes [ [ (1, 1); (2, 2) ] ] );
-    ( "undo twice removes two strokes" >:: fun _ ->
-      Drawing.empty
-      |> draw_stroke [ (1, 1) ]
-      |> draw_stroke [ (2, 2) ]
-      |> draw_stroke [ (3, 3) ]
-      |> Drawing.undo_last_stroke |> Drawing.undo_last_stroke
-      |> assert_strokes [ [ (1, 1) ] ] );
-    ( "undo during an in-progress stroke discards only that stroke" >:: fun _ ->
-      Drawing.empty
-      |> draw_stroke [ (1, 1) ]
-      |> Drawing.start_stroke (7, 7)
-      |> Drawing.add_point (8, 8)
-      |> Drawing.undo_last_stroke
-      |> fun d ->
-      assert_bool "not in stroke" (not (Drawing.in_stroke d));
-      assert_strokes [ [ (1, 1) ] ] d );
-    ( "undo past the start stays empty" >:: fun _ ->
-      draw_stroke [ (1, 1) ] Drawing.empty
-      |> Drawing.undo_last_stroke |> Drawing.undo_last_stroke
-      |> assert_strokes [] );
-  ]
-
 let clamp_tests =
   (* width = height = 280, so valid coordinates are 0..279. *)
   [
@@ -173,5 +140,5 @@ let to_string_tests =
 let () =
   run_test_tt_main
     ("drawing"
-    >::: empty_tests @ stroke_tests @ undo_tests @ clamp_tests @ bbox_tests
+    >::: empty_tests @ stroke_tests @ clamp_tests @ bbox_tests
          @ of_strokes_tests @ to_string_tests)

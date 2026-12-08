@@ -1,0 +1,158 @@
+# QuickSketch — Larger k-NN Training Dataset and 15-Category Game
+
+**Owner:** Oded Harazi  
+**Extension:** Configurable training-set expansion (100 to 1,000 images per category), 15-category gameplay, and accuracy benchmarking
+
+## Overview
+
+This commit makes two related improvements to QuickSketch:
+
+1. **More reference drawings:** Increase the default Google Quick, Draw! training set from **100 to 1,000 images per category**, while making the count configurable with `--train`.
+2. **More categories:** Expand the graphical game from **5 to 15 possible drawing prompts**, while keeping the existing five-round game structure.
+
+The original `k=3` k-nearest neighbors (k-NN) algorithm is unchanged. The goal is to recognize a wider variety of drawings by giving it more reference examples and make the game more enjoyable by offering additional prompts.
+
+To measure the changes, the original five-category benchmark remains available and a new, separate 15-category accuracy benchmark is included.
+
+## Implementation
+
+- `scripts/prepare_quickdraw.py` — makes the number of training drawings configurable (default: 1,000); prepares the original five-category dataset or the expanded 15-category game dataset using `--game`; preserves the fixed held-out examples.
+- `bin/demo_real_knn.ml` — supports varying training-set sizes so the original five-category benchmark can be repeated with 100, 1,000, or another supported count.
+- `bin/demo_knn_experiments.ml` — removes assumptions about exactly 100 training examples per category, keeping Madhav's existing experiments compatible with larger datasets without changing the experimental classifier itself.
+- `bin/play.ml` — adds 15 possible game prompts, loads `data/quickdraw_game.tsv`, and overrides the word list only for the graphical game.
+- `bin/demo_game_accuracy.ml` — adds a dedicated 15-category benchmark using the original `Knn.predict ~k:3` classifier, with per-category and overall accuracy output.
+- `bin/dune` — registers the new `demo_game_accuracy` executable.
+- `.gitignore` — excludes the generated expanded dataset from Git.
+
+The original `lib/knn.ml`, personalized weighted k-NN implementation, drawing canvas, preprocessing, and game state/scoring logic are not changed by this commit. The small compatibility adjustment to Madhav's *demo driver* is separate from his experimental recognition algorithms.
+
+## Training-Set Expansion: 100 to 1,000
+
+Previously, the five-category reference dataset contained **500 training images total** (5 categories × 100 images). It now defaults to **5,000 training images total** (5 categories × 1,000 images).
+
+The training count is configurable. For example:
+
+```bash
+python3 scripts/prepare_quickdraw.py --train 100
+python3 scripts/prepare_quickdraw.py --train 1000
+python3 scripts/prepare_quickdraw.py --train 1500
+```
+
+The script uses a deterministic split. For each category, it shuffles the initial 125 downloaded images using a fixed seed (`3110`), reserves 25 for testing, and uses the other 100 for training. For larger training sets, it adds subsequent images from the category file. **The same 25 test drawings per category remain held out**, so increasing the training count does not leak those examples into the training data.
+
+The 1,000 examples are therefore a reproducible subset from the beginning of each category's Google bitmap file, not a uniform random sample from Google's complete collection.
+
+Increasing the training set provides more drawing styles for the nearest-neighbor search, but also increases memory use and the number of distance calculations per prediction. The classifier still uses the same distance metric, `k=3`, and voting rule.
+
+## Expansion From 5 to 15 Categories
+
+The original categories are **cat, tree, house, bicycle, and airplane**.
+
+The ten new categories are **dog, fish, flower, apple, clock, chair, star, umbrella, guitar, and car**.
+
+The game still runs five rounds, but the prompts are selected from this larger category list. With the default training count, the expanded dataset contains **15,000 training images** (15 × 1,000) and **375 held-out test images** (15 × 25).
+
+The category names in `bin/play.ml` and `scripts/prepare_quickdraw.py` must agree so every game prompt has matching training references.
+
+## Separate Datasets and Team Compatibility
+
+The two generated data files are intentionally separate:
+
+| File | Categories | Purpose |
+| --- | ---: | --- |
+| `data/quickdraw_demo.tsv` | 5 | Original benchmark and existing recognition experiments |
+| `data/quickdraw_game.tsv` | 15 | Expanded graphical game and new accuracy benchmark |
+
+Running the preparation script with `--game` does not replace the original five-category benchmark dataset. This allows Madhav's experiments and the original benchmark to continue working independently of the new game categories.
+
+We also **did not change `Config.default`**. Instead, `bin/play.ml` provides a game-specific 15-word list. That preserves existing tests and other callers that expect the original five-category configuration. No changes were required to the underlying game state machine, scoring, or drawing interface.
+
+Username-specific personal reference files remain separate and are not removed or overwritten when regenerating either Google dataset.
+
+## Running
+
+From the project root, with OCaml dependencies installed:
+
+```bash
+dune build
+dune test --force
+```
+
+Prepare and play the 15-category game:
+
+```bash
+python3 scripts/prepare_quickdraw.py --game --train 1000
+dune exec bin/play.exe
+```
+
+Run the new 15-category accuracy benchmark:
+
+```bash
+dune exec bin/demo_game_accuracy.exe
+```
+
+Repeat the original five-category comparison on identical held-out drawings:
+
+```bash
+python3 scripts/prepare_quickdraw.py --train 100
+dune exec bin/demo_real_knn.exe
+
+python3 scripts/prepare_quickdraw.py --train 1000
+dune exec bin/demo_real_knn.exe
+```
+
+**Note:** The five-category commands regenerate `data/quickdraw_demo.tsv` only. The graphical game uses `data/quickdraw_game.tsv` and keeps its separate 15-category references.
+
+## Results: Increasing the Training Size
+
+The original unweighted k-NN (`k=3`) was tested on the **same 125 held-out drawings** across five categories.
+
+| Category | 100 training/category | 1,000 training/category |
+| --- | ---: | ---: |
+| Cat | 14/25 (56.0%) | 18/25 (72.0%) |
+| Tree | 22/25 (88.0%) | 23/25 (92.0%) |
+| House | 23/25 (92.0%) | 24/25 (96.0%) |
+| Bicycle | 22/25 (88.0%) | 24/25 (96.0%) |
+| Airplane | 25/25 (100.0%) | 24/25 (96.0%) |
+| **Overall** | **106/125 (84.8%)** | **113/125 (90.4%)** |
+
+Increasing the training set tenfold improved overall held-out accuracy by **5.6 percentage points**, or seven additional correct drawings out of 125. Cat recognition showed the largest improvement, from 56% to 72%. Airplane decreased slightly, illustrating that more training data does not guarantee improvement for every category.
+
+## Results: 15-Category Benchmark
+
+With 1,000 training drawings per category (15,000 total), 25 held-out drawings per category (375 total), and the same original unweighted `k=3` classifier, the expanded benchmark produced:
+
+| Category | Correct | Accuracy |
+| --- | ---: | ---: |
+| Cat | 16/25 | 64.0% |
+| Tree | 15/25 | 60.0% |
+| House | 22/25 | 88.0% |
+| Bicycle | 19/25 | 76.0% |
+| Airplane | 18/25 | 72.0% |
+| Dog | 9/25 | 36.0% |
+| Fish | 23/25 | 92.0% |
+| Flower | 22/25 | 88.0% |
+| Apple | 24/25 | 96.0% |
+| Clock | 24/25 | 96.0% |
+| Chair | 20/25 | 80.0% |
+| Star | 20/25 | 80.0% |
+| Umbrella | 24/25 | 96.0% |
+| Guitar | 25/25 | 100.0% |
+| Car | 19/25 | 76.0% |
+| **Overall** | **300/375** | **80.0%** |
+
+The 15-category result is **not directly comparable** to the five-category 90.4% as an isolated measure of classifier improvement: the new task has ten additional competing labels, so more drawings can be confused with other categories. Dog (36%) and tree (60%) were the weakest categories on this particular held-out sample.
+
+Both benchmarks use only **general Google references**, not the saved personalized drawings. These are fixed, relatively small test sets; results on live mouse drawings may differ.
+
+## Limitations and Future Improvements
+
+The current references are drawn from an initial portion of each Google category file rather than sampled uniformly from the full collection. More diverse sampling might improve recognition. The simple k-NN implementation also compares each input drawing to every reference, so increasing the training set or number of categories increases computation and memory requirements.
+
+Future work could explore better sampling, more category-balanced evaluations, and recognition/runtime optimizations. This commit intentionally keeps the core recognition algorithm unchanged so the impact of **more data and more categories** can be measured separately.
+
+**Dataset attribution:** Google Creative Lab, [Quick, Draw! Dataset](https://github.com/googlecreativelab/quickdraw-dataset), CC BY 4.0.
+
+## AI Usage
+
+Note by Oded: I used ChatGPT to help implement and document the configurable training-size increase, adjust existing evaluation demos for larger datasets, expand gameplay to 15 categories while limiting changes to shared code, and create the separate accuracy benchmark. I ran the benchmarks locally, checked gameplay with the new categories, and reviewed the recorded results. The changes remain subject to team review and final validation.

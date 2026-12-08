@@ -47,7 +47,8 @@ let test_invalid_distances _ =
         (predict training [| Float.nan; 0. |]);
       assert_equal (Error Knn.Non_finite_value)
         (predict [ sample "cat" [| Float.infinity |] ] [| 0. |]);
-      assert_equal (Error (Knn.Dimension_mismatch { expected = 1; actual = 2 }))
+      assert_equal
+        (Error (Knn.Dimension_mismatch { expected = 1; actual = 2 }))
         (predict training [| 0. |]);
       assert_equal (Error Knn.Non_finite_value)
         (Knn_experiments.distance metric [| Float.max_float |]
@@ -122,6 +123,21 @@ let test_evaluation_accuracy _ =
       assert_equal 2 (List.length result.by_class)
   | Error error -> assert_failure (Evaluation.error_to_string error)
 
+(** [test_evaluation_counts_first_prediction _] checks repeated timing calls do
+    not change the prediction counted for accuracy. *)
+let test_evaluation_counts_first_prediction _ =
+  let calls = ref 0 in
+  let predict _ =
+    incr calls;
+    Ok (if !calls = 1 then "cat" else "tree")
+  in
+  match Evaluation.evaluate ~repeats:3 ~predict [ sample "cat" [| 0. |] ] with
+  | Ok result ->
+      assert_equal 1 result.correct;
+      assert_equal 1 result.total;
+      assert_equal 3 !calls
+  | Error error -> assert_failure (Evaluation.error_to_string error)
+
 let suite =
   "knn_experiments"
   >::: [
@@ -132,6 +148,8 @@ let suite =
          "invalid_k" >:: test_invalid_k;
          "baseline_compatibility" >:: test_euclidean_uniform_matches_baseline;
          "evaluation" >:: test_evaluation_accuracy;
+         "evaluation_counts_first_prediction"
+         >:: test_evaluation_counts_first_prediction;
        ]
 
 let () = run_test_tt_main suite

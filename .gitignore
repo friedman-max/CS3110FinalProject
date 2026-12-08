@@ -1,3 +1,8 @@
-
+# Player-specific sketches contain local user data and should not be committed.
 _build/
-data/quickdraw_demo.tsv
+.DS_Store
+__MACOSX/
+/data/quickdraw_game.tsv
+/data/player_drawings_*.tsv
+/data/player_scores_*.tsv
+/data/player_highscores_*.tsv

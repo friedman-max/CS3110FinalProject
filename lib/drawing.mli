@@ -54,13 +54,6 @@ val clear : t -> t
 (** [clear d] is [empty]. Provided so callers express intent; the argument is
     ignored. *)
 
-val undo_last_stroke : t -> t
-(** [undo_last_stroke d] removes the most recently completed stroke. If a stroke
-    is currently in progress, that in-progress stroke is discarded instead (as
-    if the mouse button had been released without keeping it), and
-    already-finished strokes are untouched. [undo_last_stroke empty] is [empty].
-*)
-
 val of_strokes : stroke list -> t
 (** [of_strokes ss] is a drawing whose finished strokes are [ss], in order, with
     every point clamped, consecutive duplicate points within a stroke merged,
