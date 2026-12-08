@@ -40,28 +40,27 @@ let game_words =
 (** [choose_profile_files ()] asks for a username and returns its local drawing,
     score-history, and settings-specific high-score paths. *)
 let rec choose_profile_files () =
-  print_string "QuickSketch username: ";
+  print_string "QuickSketch username (Enter for guest): ";
   flush stdout;
-  match read_line () with
-  | exception End_of_file ->
-      prerr_endline "A username is required to play";
-      exit 1
-  | name -> (
-      match
-        ( Personalized_data.filename_for_user name,
-          Score_store.filename_for_user name,
-          Highscores.filename_for_user name )
-      with
-      | Ok personal_file, Ok score_file, Ok highscore_file ->
-          Printf.printf "Using player profile: %s\n%!"
-            (String.lowercase_ascii (String.trim name));
-          ( String.lowercase_ascii (String.trim name),
-            personal_file,
-            score_file,
-            highscore_file )
-      | Error message, _, _ | _, Error message, _ | _, _, Error message ->
-          Printf.printf "%s. Try again.\n%!" message;
-          choose_profile_files ())
+  let name =
+    match read_line () with
+    | exception End_of_file -> "guest"
+    | name -> (
+        match String.lowercase_ascii (String.trim name) with
+        | "" -> "guest"
+        | name -> name)
+  in
+  match
+    ( Personalized_data.filename_for_user name,
+      Score_store.filename_for_user name,
+      Highscores.filename_for_user name )
+  with
+  | Ok personal_file, Ok score_file, Ok highscore_file ->
+      Printf.printf "Using player profile: %s\n%!" name;
+      (name, personal_file, score_file, highscore_file)
+  | Error message, _, _ | _, Error message, _ | _, _, Error message ->
+      Printf.printf "%s. Try again.\n%!" message;
+      choose_profile_files ()
 
 (** [load_personal filename] loads saved sketches, reporting a recoverable error
     and returning no personalized examples if the file is malformed. *)
@@ -154,11 +153,11 @@ let rec wait_for_round runtime ~prompt =
 
 (** [wait_for_result runtime ~message] displays the round result and lets the
     player set recognition mode for the next round. *)
-let rec wait_for_result runtime ~message =
+let rec wait_for_result runtime ~emphasis ~message =
   let details =
     List.map (fun line -> (line, false)) (String.split_on_char '\n' message)
   in
-  Canvas.show_screen ~title:"Round result"
+  Canvas.show_screen ~title:"Round result" ~emphasis
     (details
     @ [
         ( Printf.sprintf "Personalization: %s" (personalization_status runtime),
@@ -170,22 +169,28 @@ let rec wait_for_result runtime ~message =
   | '\027' | 'q' | 'Q' -> false
   | 'p' | 'P' ->
       toggle_personalization runtime;
-      wait_for_result runtime ~message
-  | _ -> wait_for_result runtime ~message
+      wait_for_result runtime ~emphasis ~message
+  | _ -> wait_for_result runtime ~emphasis ~message
 
 (** [guess runtime drawing] classifies [drawing] using the active recognition
     mode, falling back to the original classifier when no personal examples have
     been saved. *)
-let guess runtime drawing =
+let top_guess runtime drawing =
   let shape_guesses =
     if runtime.personalization_enabled && runtime.personal <> [] then
       Classifier.guess_personalized ~k:3 ~personal_weight
         ~general:runtime.general ~personal:runtime.personal drawing
     else Classifier.guess ~k:3 ~training:runtime.general drawing
   in
-  Hybrid_color.rank ~color_weight ~labels:runtime.categories ~drawing
-    ~stroke_colors:(Canvas.last_stroke_colors ())
-    shape_guesses
+  match
+    Hybrid_color.rank ~color_weight ~labels:runtime.categories ~drawing
+      ~stroke_colors:(Canvas.last_stroke_colors ())
+      shape_guesses
+  with
+  | best :: _ -> [ best ]
+  | [] -> []
+
+let guess_label = function (label, _) :: _ -> label | [] -> "(none)"
 
 (** [save_round runtime ~word ~outcome drawing] stores a completed drawing under
     its prompted label when personalization is enabled. *)
@@ -331,38 +336,48 @@ let rec play runtime settings ?(drawing = Drawing.empty) (state : Game.state) =
   | Drawing { word; time_left } -> (
       let allow_skip = state.config.allow_skip in
       let skip_control = if allow_skip then "  S skip" else "" in
+      let latest_guess = ref [] in
+      let on_second sketch =
+        latest_guess := top_guess runtime sketch;
+        Scoring.rank_of ~target:word !latest_guess = Some 0
+      in
       let prompt seconds =
         Printf.sprintf
-          "Draw: %s | %.0fs left\nEnter submit  C clear  U undo%s  Q quit" word
-          seconds skip_control
+          "Draw: %s | %.0fs left | Guess: %s\nC clear  U undo%s  Q quit" word
+          seconds
+          (guess_label !latest_guess)
+          skip_control
       in
       let result, remaining =
-        Canvas.get_timed_drawing ~prompt ~allow_skip ~time_limit:time_left
+        Canvas.get_live_drawing ~on_second ~prompt ~allow_skip
+          ~time_limit:time_left
       in
       let state = Game.update state (Tick (time_left -. remaining)) in
       match result with
       | Canvas.Quit -> Close
       | Canvas.Skipped -> play runtime settings (Game.update state Skip)
       | Canvas.Timed_out sketch -> play runtime settings ~drawing:sketch state
-      | Canvas.Submitted sketch ->
-          play runtime settings ~drawing:sketch (Game.update state Submit))
+      | Canvas.Completed sketch ->
+          play runtime settings ~drawing:sketch
+            (Game.update state (Guesses !latest_guess)))
   | Judging _ ->
-      let guesses = guess runtime drawing in
+      let guesses = top_guess runtime drawing in
       play runtime settings ~drawing (Game.update state (Guesses guesses))
   | Result { word; guesses; outcome; points; time_left } ->
       save_round runtime ~word ~outcome drawing;
-      let labels =
-        match guesses with
-        | [] -> "(none)"
-        | _ -> String.concat ", " (List.map fst guesses)
+      let emphasis =
+        match outcome with
+        | Game.Hit _ -> Canvas.Good
+        | Game.Miss -> Canvas.Bad
+        | Game.Skipped -> Canvas.Neutral
       in
       let message =
-        Printf.sprintf "%s: %s | +%d pts | Score %d | %.1fs left\nGuesses: %s"
+        Printf.sprintf "%s: %s | +%d pts | Score %d | %.1fs left\nGuess: %s"
           word
           (Game.outcome_to_string outcome)
-          points state.score time_left labels
+          points state.score time_left (guess_label guesses)
       in
-      if wait_for_result runtime ~message then
+      if wait_for_result runtime ~emphasis ~message then
         play runtime settings (Game.update state Next)
       else Close
   | Final ->
@@ -400,7 +415,6 @@ let rec run_selected runtime base_config (settings : Settings.t) =
   let config = Settings.to_config base_config settings in
   let words = Game.shuffle runtime.random config.words in
   let state = Game.init config ~words |> fun game -> Game.update game Start in
-  let state = Game.update state Ready in
   match play runtime settings state with
   | Close -> ()
   | Replay -> run_selected runtime base_config settings

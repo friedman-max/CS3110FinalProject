@@ -226,21 +226,15 @@ let read_screen_key () =
   wait (window_size ())
 
 type drawing_result =
-  | Submitted of Drawing.t
+  | Completed of Drawing.t
   | Timed_out of Drawing.t
   | Skipped
   | Quit
 
-type drawing_event = Input of status | Deadline
+type drawing_event = Input of status | Deadline | Finish
 
 let remove_last_color colors =
   match List.rev colors with [] -> [] | _ :: rest -> List.rev rest
-
-(** [undo_last_stroke drawing] removes the most recently drawn stroke. *)
-let undo_last_stroke drawing =
-  match List.rev (Drawing.strokes drawing) with
-  | [] -> drawing
-  | _ :: remaining -> Drawing.of_strokes (List.rev remaining)
 
 let point_in_canvas area x y =
   let local_x = x - area.x and local_y = y - area.y in
@@ -256,6 +250,7 @@ let rec loop ~next ~allow_skip drawing down cursor previous_area =
   let continue = loop ~next ~allow_skip in
   match next drawing with
   | Deadline -> Timed_out (Drawing.end_stroke drawing)
+  | Finish -> Completed (Drawing.end_stroke drawing)
   | Input status when status.keypressed -> (
       match status.key with
       | 'c' | 'C' ->
@@ -264,17 +259,11 @@ let rec loop ~next ~allow_skip drawing down cursor previous_area =
           render ?cursor cleared;
           continue cleared status.button cursor (layout ())
       | 'u' | 'U' ->
-          let undo = undo_last_stroke drawing in
-          if
-            List.length (Drawing.strokes undo)
-            < List.length (Drawing.strokes drawing)
-          then stroke_colors := remove_last_color !stroke_colors;
+          let undo = Drawing.undo_last_stroke drawing in
+          if undo != drawing then
+            stroke_colors := remove_last_color !stroke_colors;
           render undo;
-          continue undo false None (layout ())
-      | '\r' | '\n' ->
-          if Drawing.is_empty drawing then
-            continue drawing down cursor previous_area
-          else Submitted (Drawing.end_stroke drawing)
+          continue undo status.button None (layout ())
       | ('s' | 'S') when allow_skip -> Skipped
       | '\027' | 'q' | 'Q' -> Quit
       | key when !palette_visible -> (
@@ -316,20 +305,27 @@ let get_drawing ~prompt =
   reset_palette ();
   show_text prompt;
   render Drawing.empty;
-  let next _ =
-    Input
-      (wait_next_event [ Button_down; Button_up; Mouse_motion; Key_pressed ])
+  let next drawing =
+    let status =
+      wait_next_event [ Button_down; Button_up; Mouse_motion; Key_pressed ]
+    in
+    if
+      status.keypressed
+      && (status.key = '\r' || status.key = '\n')
+      && not (Drawing.is_empty drawing)
+    then Finish
+    else Input status
   in
   try
     match loop ~next ~allow_skip:false Drawing.empty false None (layout ()) with
-    | Submitted drawing -> Some drawing
+    | Completed drawing -> Some drawing
     | Timed_out _ | Skipped | Quit -> None
   with Graphic_failure _ -> None
 
-let get_timed_drawing ~prompt ~allow_skip ~time_limit =
+let get_live_drawing ~on_second ~prompt ~allow_skip ~time_limit =
   if not (Float.is_finite time_limit && time_limit > 0.) then
     invalid_arg
-      "Canvas.get_timed_drawing: time_limit must be finite and positive";
+      "Canvas.get_live_drawing: time_limit must be finite and positive";
   palette_visible := true;
   reset_palette ();
   try
@@ -341,8 +337,9 @@ let get_timed_drawing ~prompt ~allow_skip ~time_limit =
       max 0. (min time_limit (deadline -. Unix.gettimeofday ()))
     in
     let time_left = ref time_limit in
+    let last_guess_second = ref 0. in
     let last_bar_update = ref (Unix.gettimeofday ()) in
-    let next _ =
+    let next drawing =
       Unix.sleepf (min 0.02 (remaining ()));
       let status = wait_next_event [ Poll ] in
       let status =
@@ -352,15 +349,18 @@ let get_timed_drawing ~prompt ~allow_skip ~time_limit =
       if !time_left = 0. then Deadline
       else
         let seconds = ceil !time_left in
-        let now = Unix.gettimeofday () in
-        if seconds <> !shown then (
-          shown := seconds;
-          show_timed_text (prompt seconds) ~fraction:(!time_left /. time_limit);
-          last_bar_update := now)
-        else if now -. !last_bar_update >= 0.04 then (
-          show_timed_text (prompt seconds) ~fraction:(!time_left /. time_limit);
-          last_bar_update := now);
-        Input status
+        let elapsed = floor (time_limit -. !time_left) in
+        let guess_due = elapsed > !last_guess_second && not status.keypressed in
+        if guess_due then last_guess_second := elapsed;
+        if guess_due && on_second drawing then Finish
+        else
+          let now = Unix.gettimeofday () in
+          if guess_due || seconds <> !shown || now -. !last_bar_update >= 0.04
+          then (
+            shown := seconds;
+            show_timed_text (prompt seconds) ~fraction:(!time_left /. time_limit);
+            last_bar_update := now);
+          Input status
     in
     let result = loop ~next ~allow_skip Drawing.empty false None (layout ()) in
     palette_visible := false;

@@ -106,10 +106,10 @@ opam exec -- dune exec bin/play.exe
 
 **Example playthrough (what to expect):**
 
-1. The **terminal first prompts for a username** (`QuickSketch username:`). Enter a name such as `tester`. This selects a local profile for personal drawings and scores.
+1. Enter a username to select a local profile for personal drawings and scores, or press **Enter** to use the guest profile.
 2. A graphical **Game settings** screen opens. Press **R** to cycle the number of rounds, **T** to cycle seconds per round, and **P** to turn personalized recognition on or off. Press **Enter** to begin or **Q** to quit.
 3. The game shows the word to draw. Press **Enter** to open the drawing canvas. Draw with your mouse; press **1–7** to choose black, red, green, blue, yellow, brown, or orange. Press **C** to clear or **U** to undo a stroke.
-4. Press **Enter** to submit, **S** to skip, **Q** to quit, or continue drawing until the timer expires. The next screen reports the target, recognition guesses, and awarded points. Press **Enter** to continue; **P** can also change personalization between rounds.
+4. The game shows one guess per second as you draw. A match ends the round immediately. The game makes a final guess when the timer expires. Press **S** to skip or **Q** to quit. On the results screen, press **Enter** to continue or **P** to change personalization for the next round.
 5. At the end, the game shows the score and personal records. Press **N** to replay the same settings, **Enter** to choose new settings, **R** to reset saved score records, or **Q** to quit.
 
 **Recognition behavior:** Shape is compared with Google reference drawings by k-NN. Color is a separate heuristic ranking signal, not a trained color dataset. With personalization **ON**, nonempty, non-skipped completed sketches can become player-specific references; saved examples influence later predictions. With personalization **OFF**, general Google references are used and new player drawings are not saved. Turning personalization off does not delete earlier saved drawings. The game remembers scores for each username separately.

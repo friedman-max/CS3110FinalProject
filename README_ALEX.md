@@ -59,7 +59,10 @@ guess matches the word ends the round early as `Hit 0`, keeping the time left.
 
 ## Scoring
 
-Scoring is in `Scoring.score_round`. With the default config:
+Scoring is in `Scoring.score_round`. The graphical game sends one guess each
+second and ends the round on a match. It makes a final guess at timeout. The
+shared engine also supports multiple guesses for the terminal driver. With the
+default config:
 
 | Result | Points |
 |---|---|
@@ -90,8 +93,9 @@ python3 scripts/prepare_quickdraw.py   # only if data/quickdraw_demo.tsv is miss
 dune exec bin/play.exe
 ```
 
-Controls: **Enter** to continue, **mouse drag** to draw, **C** to clear,
-**U** to undo a stroke, **S** to skip, **Q** to quit.
+Controls: **Enter** to continue between screens, **mouse drag** to draw,
+**1–7** to choose a pen color, **C** to clear, **U** to undo a stroke,
+**S** to skip, and **Q** to quit. The game guesses automatically while you draw.
 
 ### Terminal game
 

@@ -14,7 +14,6 @@
     - hold the left mouse button and move: draw a stroke
     - [c]: clear the drawing
     - [u]: undo the latest stroke
-    - [Enter]: submit (ignored while the drawing is empty)
     - [Esc] or [q]: quit
     - during timed game rounds, [1]..[7]: black, red, green, blue, yellow,
       brown, orange; changing color starts a new stroke *)
@@ -66,27 +65,29 @@ val get_drawing : prompt:string -> Drawing.t option
     finished first. *)
 
 type drawing_result =
-  | Submitted of Drawing.t
+  | Completed of Drawing.t
   | Timed_out of Drawing.t
   | Skipped
   | Quit
 
-val get_timed_drawing :
+val get_live_drawing :
+  on_second:(Drawing.t -> bool) ->
   prompt:(float -> string) ->
   allow_skip:bool ->
   time_limit:float ->
   drawing_result * float
-(** Draw with the usual controls and a deadline in seconds. The prompt receives
-    the displayed seconds remaining, rounded up. [C] clears and [U] removes the
-    most recent stroke. [S] skips if [allow_skip] is true. Expiry returns the
-    drawing so far, including any stroke in progress. The second result is the
-    time remaining when input ended. Closing the window returns [Quit]. The
-    limit must be finite and positive. *)
+(** Draw with a deadline in seconds. Calls [on_second] with the current sketch
+    each second before the deadline. A [true] response returns [Completed]. The
+    prompt receives the displayed seconds remaining, rounded up. [C] clears and
+    [U] removes the most recent stroke. [S] skips if [allow_skip] is true.
+    Expiry returns the drawing so far, including any stroke in progress. The
+    second result is the time remaining when input ended. Closing the window
+    returns [Quit]. The limit must be finite and positive. *)
 
 val last_stroke_colors : unit -> Hybrid_color.color list
 (** [last_stroke_colors ()] returns the pen color used for each stroke in the
     most recent timed drawing, oldest first. The list remains available after
-    [get_timed_drawing] returns, until the next drawing begins. This metadata is
+    [get_live_drawing] returns, until the next drawing begins. This metadata is
     deliberately separate from [Drawing.t], so the grayscale preprocessing,
     saved personal references, and existing drawing tests stay unchanged. *)
 
